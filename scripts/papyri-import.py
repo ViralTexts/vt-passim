@@ -157,11 +157,7 @@ def IDPParse(fname, data, charMap):
         parser = etree.XMLParser(target = DocStream(fname, charMap))
         raw = etree.parse(BytesIO(data.encode()), parser)
 
-        # raw = normalize('NFD', raw)
         raw = sub(r'\[\](\[\])+', '[]', raw)
-        # raw = sub(r'[\.,\?!;:]', '', raw)
-        # raw = ''.join(c for c in raw if combining(c) == 0)
-        # raw = raw.upper()
 
         raw = sub(r' [ ]+', ' ', sub(r'^\s+', '', sub(r'\s+$', '', raw)))
         raw = sub(r'[ ]+\n', '\n', sub(r'\n[ ]+', '\n', raw))
