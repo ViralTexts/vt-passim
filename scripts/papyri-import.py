@@ -83,6 +83,7 @@ class DocStream(object):
                     self.buf += '['
             else:
                 self.rend.append(False)
+            self.rend.append(False)
         elif tag == 'gap' and self.rend[-1]:
             self.buf += '[]'
         elif tag == 'space' and self.rend[-1]:
@@ -112,6 +113,7 @@ class DocStream(object):
             if self.rend[-1]:
                 self.buf += '}'
         elif tag == 'supplied':
+            self.rend.pop()
             if self.rend[-1]:
                 self.buf += ']'
             self.rend.pop()
@@ -120,13 +122,17 @@ class DocStream(object):
     def data(self, data):
         if self.rend[-1]:
             data = normalize('NFD', data)
-            data = sub(r"[\.,\?!;:'’]", '', data)
+            data = sub(r"[\.,\?!;:'’·]", '', data)
             data = ''.join(c for c in data if combining(c) == 0)
-            self.buf += sub(r'\n+', '', data.upper())
+            self.buf += sub(r'\n+', ' ', data.upper())
     def comment(self, text):
         pass
     def close(self):
         return self.buf
+
+def underdot(m):
+    s = m.group(1)
+    return ''.join(c + ('\u0323' if c.isalpha() else '') for c in s)
 
 def IDPParse(fname, data, charMap):
     res = []
@@ -159,17 +165,13 @@ def IDPParse(fname, data, charMap):
 
         raw = sub(r' [ ]+', ' ', sub(r'^\s+', '', sub(r'\s+$', '', raw)))
         raw = sub(r'[ ]+\n', '\n', sub(r'\n[ ]+', '\n', raw))
+        raw = sub(r'\n\n+', '\n', raw)
 
-        raw = sub(r'([\s\[])\((ΕΤΟΥ?Σ|ΕΤΩΝ|ΕΤΕΙ)\)', '\\1\U00010179', raw)
-        raw = sub(r'([\s\[])\(ΤΑΛΑΝΤ[^\)]*\)', '\\1\U0001017a', raw)
-        raw = sub(r'([\s\[])\(ΔΡΑΧΜ[^\)]*\)', '\\1\U0001017b', raw)
-        raw = sub(r'([\s\[])\(ΟΒΟΛ[^\)]*\)', '\\1\U0001017c', raw)
-        raw = sub(r'([\s\[])\(ΔΙΩΒΟΛ[^\)]*\)', '\\1\U0001017d', raw)
-        raw = sub(r'([\s\[])\(ΤΡΙΩΒΟΛ[^\)]*\)', '\\1\U0001017e', raw)
-        raw = sub(r'([\s\[])\(ΤΕΤΡΩΒΟΛ[^\)]*\)', '\\1\U0001017f', raw)
-        raw = sub(r'([\s\[])\(ΠΕΝΤΩΒΟΛ[^\)]*\)', '\\1\U00010180', raw)
-        raw = sub(r'([\s\[])\(ΑΡΤΑΒ[^\)]*\)', '\\1\U00010186', raw)
-        raw = sub(r'([\s\[])\(ΑΡΟΥΡ[^\)]*\)', '\\1\U00010187', raw)
+        raw = sub(r'([\s\[])\([^\)]*\)', '\\1@', raw)
+
+        raw = sub(r'\{([^\}]*)\}', underdot, raw)
+
+        raw = sub(r'\([^\)]*\)', '()', raw)
 
         breaks = sub(r'\n[\[\]\(\) ]+', '\n', sub(r'[\[\]\(\) ]+\n', '\n', raw))
 
