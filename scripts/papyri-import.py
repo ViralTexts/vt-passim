@@ -59,7 +59,7 @@ class DocStream(object):
                 self.buf += self.charMap.get(attrib.get('type', ''), '')
         elif tag == 'div':
             if attrib.get('type', '') == 'textpart' and attrib.get('n', '') != '':
-                self.buf += '\n# ' + attrib.get('n', '') + '\n\n'
+                self.buf += '\n#\n'
         elif tag == 'add':
             if self.rend[-1]:
                 self.place.append(attrib.get('place', ''))
@@ -149,8 +149,11 @@ def IDPParse(fname, data, charMap):
 
         lang = ed.attrib.get('{' + ns['xml'] + '}lang', None)
 
-        parts = ed.findall(".//div[@type='textpart']", namespaces=ns)
-        nparts = len(parts) if parts != None else 0
+        textparts = ed.findall(".//div[@type='textpart']", namespaces=ns)
+        if textparts == None:
+            parts = []
+        else:
+            parts = [p.attrib.get('n', None) for p in textparts]
 
         # # ## Do something with <hi rend="diaeresis"> ?
 
@@ -177,7 +180,7 @@ def IDPParse(fname, data, charMap):
         else:
             prop = 1.0 * len([line for line in lines if re.search(r'.{5,}\[\].{5,}', line) != None]) / len(lines)
 
-        res.append((id, title, lang, nparts, prop, raw))
+        res.append((id, title, lang, parts, prop, raw))
     except:
         print(f'# Error parsing {fname}', file=sys.stderr)
         res = []
@@ -207,7 +210,7 @@ if __name__ == '__main__':
              ).select('info.*')
 
     idp_parse = udf(lambda fname, data: IDPParse(fname, data, charMap),
-                    'array<struct<id: string, title: string, lang: string, parts: int, splits: double, text:string>>')
+                    'array<struct<id: string, title: string, lang: string, parts: array<string>, splits: double, text:string>>')
     
     spark.read.load(config.inputPath, format='text', wholetext='true', recursiveFileLookup='true',
         ).select(explode(idp_parse(f.input_file_name(), 'value')).alias('info')
